@@ -1312,7 +1312,7 @@ if (
           passengerId: payload.passengerId || null,
           passengerName: payload.passengerName || "Unknown",
           phone: payload.phone || "Unknown",
-          photo: photoPath,
+          photo: payload.photo || photoPath,
           photoFile: photoPath,
           status: payload.status,
           daysRemaining: payload.daysRemaining,

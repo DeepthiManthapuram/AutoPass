@@ -611,20 +611,6 @@
   ],
   "boardings": [
     {
-      "id": "BL-8875",
-      "passengerId": "CP-817",
-      "passengerName": "Deepthi",
-      "phone": "9573103392",
-      "photo": "/uploads/passenger_9573103392_1795185739651.jpg",
-      "photoFile": "/uploads/passenger_9573103392_1795185739651.jpg",
-      "status": "ACTIVE",
-      "daysRemaining": 27,
-      "matchConfidence": "62.0",
-      "timestamp": "11:40 am",
-      "date": "2026-11-25",
-      "autoNumber": "AA-01-22"
-    },
-    {
       "id": "BL-3805",
       "passengerName": "srinivas",
       "phone": "9948324655",
@@ -650,7 +636,7 @@
       "id": "BL-8916",
       "passengerName": "Unregistered Commuter",
       "phone": "Unknown",
-      "photo": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80",
+      "photo": null,
       "status": "UNPAID",
       "daysRemaining": 0,
       "matchConfidence": "25.8",
@@ -681,31 +667,23 @@
       "timestamp": "11:24 pm",
       "date": "2026-11-24",
       "autoNumber": "AA-01-22"
+    },
+    {
+      "id": "BL-8875",
+      "passengerId": "CP-817",
+      "passengerName": "Deepthi",
+      "phone": "9573103392",
+      "photo": "/uploads/passenger_9573103392_1795185739651.jpg",
+      "photoFile": "/uploads/passenger_9573103392_1795185739651.jpg",
+      "status": "ACTIVE",
+      "daysRemaining": 27,
+      "matchConfidence": "62.0",
+      "timestamp": "11:40 am",
+      "date": "2026-11-25",
+      "autoNumber": "AA-01-22"
     }
   ],
   "alertLogs": [
-    {
-      "id": "ALT-1795587089969",
-      "commuterId": "CP-817",
-      "passengerName": "Deepthi",
-      "phone": "9573103392",
-      "type": "VOICE_CALL_ALERT",
-      "autoNumber": "AA-01-22",
-      "status": "CALL_ANSWERED",
-      "message": "Hello Deepthi. Your 30-day auto pass on Auto #AA-01-22 registered to mobile number 9573103392 is active with 27 days remaining. Thank you for travelling with us.",
-      "timestamp": "2026-11-25T06:11:29.970Z"
-    },
-    {
-      "id": "ALT-1795587088037",
-      "commuterId": "CP-817",
-      "passengerName": "Deepthi",
-      "phone": "9573103392",
-      "type": "VOICE_CALL_ALERT",
-      "autoNumber": "AA-01-22",
-      "status": "CALL_INITIATED",
-      "message": "Automated call initiated in real time to registered mobile +91 95731 03392 for Deepthi",
-      "timestamp": "2026-11-25T06:11:28.037Z"
-    },
     {
       "id": "ALT-1001",
       "type": "SYSTEM_INITIALIZATION",
@@ -951,6 +929,28 @@
       "status": "DELIVERED",
       "message": "[AutoPass]: Hi Deepthi, your 30-day subscription on Auto #AA-01-22 is active with 28 days remaining. Registered mobile: +91 95731 03392. Driver: deepthi (9573103392).",
       "timestamp": "2026-11-24T17:58:03.645Z"
+    },
+    {
+      "id": "ALT-1795587088037",
+      "commuterId": "CP-817",
+      "passengerName": "Deepthi",
+      "phone": "9573103392",
+      "type": "VOICE_CALL_ALERT",
+      "autoNumber": "AA-01-22",
+      "status": "CALL_INITIATED",
+      "message": "Automated call initiated in real time to registered mobile +91 95731 03392 for Deepthi",
+      "timestamp": "2026-11-25T06:11:28.037Z"
+    },
+    {
+      "id": "ALT-1795587089969",
+      "commuterId": "CP-817",
+      "passengerName": "Deepthi",
+      "phone": "9573103392",
+      "type": "VOICE_CALL_ALERT",
+      "autoNumber": "AA-01-22",
+      "status": "CALL_ANSWERED",
+      "message": "Hello Deepthi. Your 30-day auto pass on Auto #AA-01-22 registered to mobile number 9573103392 is active with 27 days remaining. Thank you for travelling with us.",
+      "timestamp": "2026-11-25T06:11:29.970Z"
     }
   ]
 }

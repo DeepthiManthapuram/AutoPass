@@ -388,6 +388,52 @@ async function compareFaces(srcA, srcB) {
 
 const API_BASE = window.location.origin.startsWith('http') ? window.location.origin : 'http://localhost:3000';
 
+const DEFAULT_AVATAR = "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20fill%3D%22none%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2232%22%20fill%3D%22%231e293b%22%2F%3E%3Cpath%20d%3D%22M32%2032a10%2010%200%201%200%200-20%2010%2010%200%200%200%200%2020Zm0%206c-9.94%200-18%206.06-18%2014v2h36v-2c0-7.94-8.06-14-18-14Z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E";
+window.DEFAULT_AVATAR = DEFAULT_AVATAR;
+
+function resolveCommuterPhoto(userOrLog) {
+  if (!userOrLog) return DEFAULT_AVATAR;
+
+  // 1. Direct Base64 image snapshot
+  if (typeof userOrLog.photo === 'string' && userOrLog.photo.startsWith('data:image')) {
+    return userOrLog.photo;
+  }
+
+  // 2. Lookup in passenger cache if it's a boarding log or commuter record
+  try {
+    const list = (window.dbClient && window.dbClient.cache && Array.isArray(window.dbClient.cache.passengers)) 
+      ? window.dbClient.cache.passengers 
+      : [];
+    const matched = list.find(p => 
+      (userOrLog.passengerId && p.id === userOrLog.passengerId) ||
+      (userOrLog.phone && userOrLog.phone !== 'Unknown' && p.phone === userOrLog.phone) ||
+      (userOrLog.passengerName && userOrLog.passengerName !== 'Unknown' && p.name && p.name.trim().toLowerCase() === userOrLog.passengerName.trim().toLowerCase()) ||
+      (userOrLog.id && p.id === userOrLog.id)
+    );
+    if (matched) {
+      if (typeof matched.photo === 'string' && matched.photo.startsWith('data:image')) {
+        return matched.photo;
+      }
+      if (matched.photoFile) {
+        return matched.photoFile;
+      }
+    }
+  } catch (e) {}
+
+  // 3. Direct photoFile path (e.g. /uploads/passenger_...)
+  if (userOrLog.photoFile) {
+    return userOrLog.photoFile;
+  }
+
+  // 4. Direct photo URL if valid and not an external stock placeholder
+  if (userOrLog.photo && typeof userOrLog.photo === 'string' && !userOrLog.photo.includes('unsplash.com')) {
+    return userOrLog.photo;
+  }
+
+  return DEFAULT_AVATAR;
+}
+window.resolveCommuterPhoto = resolveCommuterPhoto;
+
 class DatabaseClient {
   constructor() {
     this.useApi = true;
@@ -580,7 +626,7 @@ class DatabaseClient {
         route: data.route || "Indiranagar Metro â‡„ Bagmane Tech Park",
         monthlyFee: 1500,
         isVerified: true,
-        photo: data.photo || "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=150&auto=format&fit=crop&q=80",
+        photo: data.photo || DEFAULT_AVATAR,
         embedding: Array.isArray(data.embedding) ? data.embedding : null
       };
       this.cache.drivers.unshift(newDriver);
@@ -629,7 +675,7 @@ class DatabaseClient {
         isPaid: Boolean(data.isPaid),
         paymentMode: data.paymentMode || (data.isPaid ? "UPI QR Scanner" : "Payment Pending"),
         txnId: data.isPaid ? `TXN-${Date.now().toString().slice(-8)}` : null,
-        photo: data.photo || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
+        photo: data.photo || DEFAULT_AVATAR,
         embedding: Array.isArray(data.embedding) ? data.embedding : null,
         faceRegistered: true,
         route: data.route || "Indiranagar Metro ⇄ Bagmane Tech Park",
@@ -804,9 +850,11 @@ class DatabaseClient {
     if (endpoint === '/api/boardings' && method === 'POST') {
       const newLog = {
         id: `BL-${Date.now().toString().slice(-4)}`,
+        passengerId: data.passengerId || null,
         passengerName: data.passengerName || "Unknown",
         phone: data.phone || "Unknown",
-        photo: data.photo,
+        photo: data.photo || null,
+        photoFile: data.photoFile || null,
         status: data.status,
         daysRemaining: data.daysRemaining,
         matchConfidence: data.matchConfidence,
@@ -1402,7 +1450,8 @@ function startBiometricLoginVerification(role, user, isUnpaid = false) {
 
   // Bind registered face photo & details from database
   const dbPhoto = document.getElementById('verifyDbPhoto');
-  dbPhoto.src = user.photo || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80";
+  dbPhoto.src = resolveCommuterPhoto(user);
+  dbPhoto.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
   document.getElementById('verifyUserName').textContent = user.name || "Member";
   document.getElementById('verifyUserRole').textContent = role === 'driver' ? `Driver • Auto #${user.autoNumber || 'AA-01-22'}` : `Passenger • ${user.phone}`;
 
@@ -2383,7 +2432,7 @@ function renderCommuterTable(commuters) {
         <td class="py-3 px-4">
           <div class="flex items-center gap-3">
             <div class="relative group cursor-pointer" onclick="openPhotoModal('${c.id}')">
-              <img src="${c.photo || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'}" alt="${c.name}" class="w-11 h-11 rounded-full object-cover border-2 ${
+              <img src="${resolveCommuterPhoto(c)}" alt="${c.name}" onerror="this.onerror=null;this.src=DEFAULT_AVATAR;" class="w-11 h-11 rounded-full object-cover border-2 ${
                 stat.status === 'ACTIVE' ? 'border-emerald-500' :
                 stat.status === 'EXPIRING_SOON' ? 'border-amber-500' :
                 stat.status === 'EXPIRED' ? 'border-red-500' : 'border-slate-600'
@@ -2446,12 +2495,12 @@ async function renderBoardingLogs() {
 
   container.innerHTML = logs.slice(0, 6).map(log => {
     const isSuccess = log.status === 'ACTIVE' || log.status === 'EXPIRING_SOON';
-    const photoSrc = log.photoFile || log.photo || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100';
+    const photoSrc = resolveCommuterPhoto(log);
     const confidenceText = log.matchConfidence ? `${log.matchConfidence}% Match` : 'Biometric Match';
     return `
       <div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition">
         <div class="flex items-center gap-3">
-          <img src="${photoSrc}" class="w-9 h-9 rounded-full object-cover border ${isSuccess ? 'border-emerald-500' : 'border-red-500'}" onerror="this.src='https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'" />
+          <img src="${photoSrc}" class="w-9 h-9 rounded-full object-cover border ${isSuccess ? 'border-emerald-500' : 'border-red-500'}" onerror="this.onerror=null;this.src=DEFAULT_AVATAR;" />
           <div>
             <div class="text-xs font-semibold text-white flex items-center gap-1.5">
               ${log.passengerName}
@@ -2581,7 +2630,16 @@ async function renderCommuterView() {
   // Under Assigned Auto: its name exists once only, using existing auto number!
   document.getElementById('passCardAutoNo').textContent = autoInfo.autoNumber;
   document.getElementById('passCardRoute').textContent = commuter.route || "Indiranagar ⇄ Bagmane Tech Park";
-  document.getElementById('passCardPhoto').src = commuter.photoFile || commuter.photo || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80';
+  const passPhotoEl = document.getElementById('passCardPhoto');
+  passPhotoEl.src = resolveCommuterPhoto(commuter);
+  passPhotoEl.onerror = function() {
+    this.onerror = null;
+    if (commuter.photo && this.src !== commuter.photo) {
+      this.src = commuter.photo;
+    } else {
+      this.src = DEFAULT_AVATAR;
+    }
+  };
 
   const payStr = commuter.paymentDate ? new Date(commuter.paymentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A';
   const expStr = commuter.expiryDate ? new Date(commuter.expiryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A';
@@ -2785,7 +2843,7 @@ function updateSimulatePassengersCardVerdict(commuter, stat, isRegistered, confi
       banner.innerHTML = `
         <div class="p-3.5 rounded-2xl bg-emerald-950/80 border-2 border-emerald-500 text-emerald-300 flex items-center justify-between shadow-lg">
           <div class="flex items-center gap-3">
-            <img src="${photoSrc}" class="w-11 h-11 rounded-xl object-cover border-2 border-emerald-400 shadow-md flex-shrink-0" onerror="this.src='https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'" />
+            <img src="${photoSrc}" class="w-11 h-11 rounded-xl object-cover border-2 border-emerald-400 shadow-md flex-shrink-0" onerror="this.onerror=null;this.src=DEFAULT_AVATAR;" />
             <div>
               <div class="text-xs font-bold text-white flex items-center gap-1.5">
                 <span>✅ MATCHED REGISTERED PASSENGER</span>
@@ -2804,7 +2862,7 @@ function updateSimulatePassengersCardVerdict(commuter, stat, isRegistered, confi
       banner.innerHTML = `
         <div class="p-3.5 rounded-2xl bg-red-950/80 border-2 border-red-500 text-red-300 flex items-center justify-between shadow-lg alert-pulse-red">
           <div class="flex items-center gap-3">
-            <img src="${photoSrc}" class="w-11 h-11 rounded-xl object-cover border-2 border-red-400 shadow-md flex-shrink-0" onerror="this.src='https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'" />
+            <img src="${photoSrc}" class="w-11 h-11 rounded-xl object-cover border-2 border-red-400 shadow-md flex-shrink-0" onerror="this.onerror=null;this.src=DEFAULT_AVATAR;" />
             <div>
               <div class="text-xs font-bold text-white flex items-center gap-1.5">
                 <span>🚨 NOT REGISTERED COMMUTER</span>
@@ -2849,7 +2907,7 @@ async function simulateBoardingScan(commuterId = null) {
       id: "UNKNOWN",
       name: "Unregistered Commuter",
       phone: "Unknown",
-      photo: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80",
+      photo: DEFAULT_AVATAR,
       isPaid: false,
       paymentDate: null,
       expiryDate: null,
@@ -2941,7 +2999,7 @@ async function simulateBoardingScan(commuterId = null) {
             id: "UNKNOWN",
             name: "Unregistered Commuter",
             phone: "Unknown",
-            photo: liveCapturedSnapshot || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80",
+            photo: liveCapturedSnapshot || DEFAULT_AVATAR,
             isPaid: false,
             paymentDate: null,
             expiryDate: null,
@@ -2981,8 +3039,9 @@ async function displayScanVerdict(commuter, matchConfidence = 96.5, isMatched = 
   const passInfo = document.getElementById('verdictPassInfo');
   const container = document.getElementById('kioskVerdictContainer');
 
-  const photoSrc = liveCapturedSnapshot || commuter.photoFile || commuter.photo || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80';
+  const photoSrc = liveCapturedSnapshot || resolveCommuterPhoto(commuter);
   photo.src = photoSrc;
+  photo.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
   name.textContent = commuter.name;
   phone.textContent = commuter.phone;
 
